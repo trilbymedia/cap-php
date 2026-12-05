@@ -10,7 +10,7 @@ const {detectAutomation}=await load('core/src/detect.js');
 const {boundValues,serializeBound,verifyInstrumentationResult}=await load('core/src/instrumentation.js');
 const test=readFileSync(resolve(root,'core/test/detect.test.js'),'utf8');
 const defs=test.slice(test.indexOf('const frac'),test.indexOf('describe('));
-const {chromeHuman,firefoxHuman,safariHuman}=await import('data:text/javascript;base64,'+Buffer.from(defs+'\nexport {chromeHuman,firefoxHuman,safariHuman};').toString('base64'));
+const {chromeHuman,firefoxHuman,safariHuman,nav,ints}=await import('data:text/javascript;base64,'+Buffer.from(defs+'\nexport {chromeHuman,firefoxHuman,safariHuman,nav,ints};').toString('base64'));
 const clean=x=>JSON.parse(JSON.stringify(x));
 const detect=[];
 const add=(name,s)=>{s=clean(s);const r=detectAutomation(s,{fontStackCount:17});detect.push({name,input:s,inputJson:JSON.stringify(s),result:{pass:r.pass,blockedBy:r.blockedBy,riskFlags:r.riskFlags}});};
@@ -30,6 +30,68 @@ const patches={
  mobile:{ua:'Mozilla/5.0 Android Chrome/151',uaData:{brands:['Chromium/151'],mobile:true},maxTouchPoints:5,mainNav:{platform:'Linux armv8l'},hev:{ar:'x86'},na:127}
 };
 for(const [name,p] of Object.entries(patches))add(name,{...chromeHuman(),...p});
+// Scenarios ported from upstream detect.test.js (capjs-core 0.1.23): each is added as a vector so the PHP rules run the same inputs.
+const WIN_UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
+const LINUX_FF='Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0';
+const hDet=()=>({...chromeHuman(),hev:{pv:'15.1.0',ar:'arm',fv:'151.0.7000.1',bi:'64',fl:'Google Chrome,Chromium,Not.A/Brand'},lies:[],stealth:{iframe:false,runtime:false},activeText:['rgb(255, 0, 0)',false],evalLen:33,langs:[2,true],host:{nav:{...nav(),webdriver:false},doc:false,cdp:false}});
+for(const [real,shown] of [[20,16],[20,14],[20,12],[8,4],[7,6],[4,2],[4,8],[20,10],[8,2],[8,5]]){
+ const S=chromeHuman();S.mainNav=nav({hc:shown});S.workerNav=nav({hc:real});add(`helium cores ${real} shown ${shown}`,S);
+}
+const vivo='Mozilla/5.0 (Linux; Android 16; V2307A Build/BP2A.250605.031.A3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36';
+for(const [name,ua,shown] of [['vivo 1',vivo,1],['vivo 2',vivo,2],['vivo 3',vivo,3],['samsung 1',vivo.replace('V2307A','SM-S918B'),1]]){
+ const S=chromeHuman();S.ua=ua;S.mainNav=nav({ua,hc:shown});S.workerNav=nav({ua,hc:8});add(name,S);
+}
+for(const [name,hc] of [['ddg fixed cores 4',4],['ddg fixed cores 8',8],['ddg odd cores',16]]){
+ const S=safariHuman();S.mainNav=nav({ua:S.ua,brands:null,hc,ddg:true});S.workerNav=nav({ua:S.ua,brands:null,hc:8});add(name,S);
+}
+{const S=safariHuman();S.mainNav=nav({ua:S.ua,brands:null,hc:6});S.workerNav=nav({ua:S.ua,brands:null,hc:8});add('lower cores outside chromium',S);}
+for(const [name,ddg] of [['ddg extra brand',true],['extra brand without ddg marker',false]]){
+ const S=chromeHuman();const brands='Chromium/157,Not.A/Brand/99,Microsoft Edge WebView2/157';
+ S.mainNav=nav({brands:`${brands},DuckDuckGo/157`,...(ddg?{ddg:true}:{})});S.workerNav=nav({brands});add(name,S);
+}
+{const S=hDet();S.mainNav=nav({brands:'Chromium/157,Not.A/Brand/99,DuckDuckGo/157',ddg:true});S.host.nav={...S.host.nav,brands:'Chromium/157,Not.A/Brand/99',hc:4};S.mainNav.hc=8;S.workerNav=nav({brands:'Chromium/157,Not.A/Brand/99'});add('ddg frame mismatch exempt',S);}
+{const S=hDet();S.host.nav={...S.host.nav,brands:'Chromium/157',hc:4};add('frame mismatch without ddg',S);}
+const ffAndroid=(version=160,workerVersion=version)=>{
+ const S=firefoxHuman();
+ S.ua=`Mozilla/5.0 (X11; Linux x86_64; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;S.oscpu='Linux armv81';S.maxTouchPoints=5;
+ S.screen={width:1280,height:800};S.innerWH=[1280,720];S.outerWH=[1280,720];
+ S.mainNav=nav({ua:S.ua,platform:'Linux armv81',brands:null});
+ S.workerNav=nav({ua:`Mozilla/5.0 (Android 15; Mobile; rv:${workerVersion}.0) Gecko/${workerVersion}.0 Firefox/${workerVersion}.0`,platform:'Linux armv81',brands:null});
+ return S;
+};
+add('firefox android desktop mode',ffAndroid());
+add('firefox android desktop mode other worker version',ffAndroid(160,159));
+{const S=ffAndroid();S.engine={hasMozInnerScreenX:false,hasChrome:false};S.productSub='20030107';S.oscpu='__undefined';add('android firefox worker on non-gecko',S);}
+{const S=chromeHuman();S.ua='Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';S.screen={width:1366,height:768,dpr:1.25};S.fontWidths=ints(17);add('chromeos fractional scale whole text',S);}
+{const S=chromeHuman();S.ua=WIN_UA;S.screen={width:1920,height:1080,dpr:1};S.fontWidths=ints(17);add('chrome windows whole-pixel text',S);}
+{const S=chromeHuman();S.ua=WIN_UA;S.screen={width:1536,height:864,dpr:1.25};S.fontWidths=[1212,1145.6,980,1212,1145.6,1080,1218.4,1145.6,1145.6,1145.6,1374.4,1145.6,1207.2,1123.2,1145.6,1212,1145.6];add('chrome windows 125 percent text',S);}
+{const S=firefoxHuman();S.ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0';S.oscpu='Windows NT 10.0; Win64; x64';S.screen={width:1920,height:1080,dpr:1};S.fontWidths=[1195,1148,1000,1195,1148,1075,1211,1148,1148,1148,1148,1148,1197.27,1126,1148,1148,1148];add('firefox windows mostly whole',S);}
+for(const [name,dpr] of [['firefox linux whole text dpr 1',1],['firefox linux whole text dpr 2',2],['firefox linux whole text dpr 1.5',1.5]]){
+ const S=firefoxHuman();S.ua=LINUX_FF;S.oscpu='Linux x86_64';S.screen={width:1920,height:1080,dpr};S.fontWidths=ints(17);add(name,S);
+}
+{const S=chromeHuman();S.ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';S.screen={width:1920,height:1080,dpr:2};S.fontWidths=ints(17);add('chrome linux whole text dpr 2',S);}
+for(const [name,outerH] of [['windows maximized 882 vs 864',882],['window exactly slack over screen',884],['window beyond slack over screen',885]]){
+ const S=chromeHuman();S.isExtended=false;S.screen={width:1536,height:864,dpr:1.25};S.outerWH=[1554,outerH];add(name,S);
+}
+for(const [name,brave] of [['brave fixed screen zoomed out',true],['non-brave fixed screen zoomed out',false]]){
+ const S=chromeHuman();S.mainNav=nav({brave});S.workerNav=nav({brave});S.isExtended=false;S.screen={width:3840,height:2160,dpr:1};S.outerWH=[4268,2400];S.innerWH=[4260,2392];add(name,S);
+}
+{const S=chromeHuman();S.mainNav=nav({brave:true});S.workerNav=nav({brave:true});S.isExtended=false;S.screen={width:1900,height:1000,dpr:1};S.outerWH=[1900,1100];S.innerWH=[1900,1000];add('brave odd screen still blocks',S);}
+{const S=chromeHuman();S.ua='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36';S.uaData={...S.uaData,mobile:true,platform:'Android'};S.isExtended=false;S.screen={width:384,height:832,dpr:2.8125};S.outerWH=[384,870];add('samsung internet taller window',S);}
+for(const touch of [5,0]){
+ const S=chromeHuman();S.ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/148.0.0.0 Safari/537.36';S.maxTouchPoints=touch;S.isExtended=false;S.screen={width:360,height:800,dpr:4.21875};S.outerWH=[384,832];add('samsung desktop mode phone touch '+touch,S);
+}
+{const S=hDet();S.uaData.brands=[];S.hev={pv:'',ar:'',fv:'',bi:'',fl:''};add('blank brands risk only',S);}
+{const S=hDet();S.hev={pv:'',ar:'',fv:'',bi:'',fl:''};add('blank high entropy hints only',S);}
+{const S=hDet();S.ua='Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';S.uaData={mobile:true,brands:[]};add('empty brands on android',S);}
+for(const tzo of [-540,0,7,15,7.5,1681]){const S=hDet();S.tzo=tzo;add('timezone '+tzo,S);}
+{const S=hDet();S.ua=WIN_UA;for(const lc of [[1215752191,true],[2147483647,false]]){add('windows libc '+lc[0],{...S,lc});}}
+for(const lc of [[2147483647,false],[1215752191,true],null]){const S=hDet();S.lc=lc;add('mac libc '+JSON.stringify(lc),S);}
+for(const ws of [4,3,2]){const S=hDet();S.ws=ws;add('mac word step '+ws,S);}
+for(const ws of [3,4]){const S=hDet();S.ua=WIN_UA;S.ws=ws;add('windows word step '+ws,S);}
+{const S=hDet();S.ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0';S.uaDataPresent=false;S.engine={...S.engine,hasChrome:false,hasMozInnerScreenX:true};S.ws=3;add('firefox word step',S);}
+{const S=firefoxHuman();S.glsh={r:'ANGLE (Apple, ANGLE Metal Renderer: Apple M1), or similar',t:'glsl'};add('firefox sanitized metal renderer',S);}
+{const S=hDet();S.glsh={r:'ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)',t:'glsl'};add('chrome metal renderer compiling glsl',S);}
 for(const key of ['uaData','plugins','engine','screen','mainNav','tamper','outerWH','fontWidths','host','workerNav','hev','stealth','lies','ig','sd','no','cv','gpu','voices'])for(const value of [null,17,'bad',[],{}])add('malformed '+key+' '+JSON.stringify(value),{...chromeHuman(),[key]:value});
 const now=1_000_000;
 const meta={id:'0123456789abcdef0123456789abcdef',iat:now-1000,expires:now+60000,vars:['aaaa','bbbb','cccc','dddd'],binding:{pv:[-1234567,89012345,-123,777],sl:[123456,234567,345678,456789],hs:[89123456,987654321],j:[0,2]},blockAutomatedBrowsers:false,detectAutomatedInteractions:false,blockAutomatedInteractions:false,behavior:false,behaviorEnforced:false};
@@ -61,6 +123,9 @@ const badd=(name,t,ctx={})=>{t=clean(t);behavior.push({name,input:t,ctx,invalid:
 badd('missing',null);badd('empty',{});badd('no interaction',traceBase());
 const human=traceBase({m:humanMoves(512.4,331.7,4000),a:pointerAct()});
 badd('human',human);badd('replay',human,{replayed:true});
+badd('ios tap zero screen offset',{...human,a:{...human.a,sox:0,soy:0,pt:2}});
+badd('mouse zero screen offset',{...human,a:{...human.a,sox:0,soy:0,pt:0}});
+badd('pen zero screen offset',{...human,a:{...human.a,sox:0,soy:0,pt:1}});
 for(const [name,patch] of Object.entries({untrusted:{tr:0},hidden:{hid:1},center:{cx:0,cy:0},leak:{sox:0,soy:0},instant:{u:4001},unseen:{t:50,u:55},key:{k:1,u:4001},click:{k:2},touch:{pt:2,cw:1,ch:1,pr:0.5}}))badd(name,{...human,a:{...human.a,...patch}});
 for(const [name,patch] of Object.entries({warp:{m:[]},idle:{m:[],last:1},scroll:{us:3990},neverVisible:{vis:-1},slowClock:{res:20},n:{n:[1,2,0,0,0,0,0,1,3,4,2]}}))badd(name,{...human,...patch});
 for(const step of [10,50,100,137])for(const dwell of [0,25,50])badd('typing '+step+' '+dwell,traceBase({k:Array.from({length:12},(_,i)=>[i*step,dwell])}));

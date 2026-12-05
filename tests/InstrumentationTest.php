@@ -97,6 +97,28 @@ final class InstrumentationTest extends TestCase
         $this->assertStringNotContainsString('binding', $script);
     }
 
+    public function testWrappedAddEventListenerIsToleratedButEventsAreBrandChecked(): void
+    {
+        $storage = new ArrayStorage();
+        $cap = new Cap(new Config($storage, $storage, instrumentation: true));
+        $script = gzinflate(base64_decode($cap->createChallenge()['instrumentation']));
+        $start = strpos($script, '[native code]');
+        $list = substr($script, $start, strpos($script, 'for(', $start) - $start);
+        $this->assertStringNotContainsString('EventTarget.prototype.addEventListener]', $list);
+        $this->assertStringContainsString('(Event.prototype,"timeStamp").get]', $list);
+        $this->assertStringContainsString('typeof EventTarget.prototype.addEventListener!=="function"', $script);
+        $this->assertMatchesRegularExpression('/Event\.prototype,"timeStamp"\)\.get;/', $script);
+    }
+
+    public function testCdpProbeUsesTheSafeToIgnoreMessage(): void
+    {
+        $storage = new ArrayStorage();
+        $cap = new Cap(new Config($storage, $storage, instrumentation: true));
+        $script = gzinflate(base64_decode($cap->createChallenge()['instrumentation']));
+        $this->assertStringContainsString('[cap] this message is part of our checks and is safe to ignore', $script);
+        $this->assertStringNotContainsString('new E("x")', $script);
+    }
+
     public function testPerChallengeDisableAndDefaultCompatibility(): void
     {
         $s = new ArrayStorage();
