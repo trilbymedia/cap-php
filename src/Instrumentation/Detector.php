@@ -74,7 +74,7 @@ final class Detector
         $outerTaller = self::num($ow[1] ?? null) && self::num($sc['height'] ?? null) && $ow[1] > $sc['height'] + self::OUTER_HEIGHT_SLACK;
         $desktopModePhone = preg_match('/\bX11; Linux\b/', $ua) === 1 && self::num($s['maxTouchPoints'] ?? null) && $s['maxTouchPoints'] > 0 && self::num($sc['width'] ?? null) && $sc['width'] < 600;
         $add('window_exceeds_screen', !(!$mobile && !$desktopModePhone && $outerTaller && $singleMonitor));
-        $add('viewport_override', !(!$mobile && !$braveScreen && self::num($iw[0] ?? null) && self::num($iw[1] ?? null) && ($iw[0] == ($sc['width'] ?? null)) && ($iw[1] == ($sc['height'] ?? null)) && self::num($ow[1] ?? null) && $ow[1] > $iw[1]));
+        $add('viewport_override', !(!$mobile && !$braveScreen && self::num($iw[0] ?? null) && self::num($iw[1] ?? null) && self::num($sc['width'] ?? null) && self::num($sc['height'] ?? null) && $iw[0] == $sc['width'] && $iw[1] == $sc['height'] && self::num($ow[1] ?? null) && $ow[1] > $iw[1]));
         $brands = is_array($s['uaData']['brands'] ?? null) ? implode(' ', array_filter($s['uaData']['brands'], 'is_string')) : '';
         $add('headless_token', !preg_match('/headlesschrome/i', $brands . ' ' . $ua));
         $hev = $s['hev'] ?? null;
@@ -89,7 +89,7 @@ final class Detector
             if (($mn['brave'] ?? null) !== true) {
                 array_push($fields, 'languages', 'hc', 'gl');
             }
-            $ios = ($mn['platform'] ?? null) === 'MacIntel' && preg_match('/^(iPad|iPhone|iPod)/', $wn['platform'] ?? '') && ($s['maxTouchPoints'] ?? 0) > 1;
+            $ios = ($mn['platform'] ?? null) === 'MacIntel' && is_string($wn['platform'] ?? null) && preg_match('/^(iPad|iPhone|iPod)/', $wn['platform']) && ($s['maxTouchPoints'] ?? 0) > 1;
             $geckoDesktopMode = false;
             if ($gecko) {
                 $deskOk = preg_match('/^Mozilla\/5\.0 \(X11; Linux x86_64; rv:(\d+)\.0\) Gecko\/20100101 Firefox\/(\d+)\.0$/D', is_string($mn['ua'] ?? null) ? $mn['ua'] : '', $deskM);
@@ -99,7 +99,7 @@ final class Detector
             $isInt = static fn (mixed $v): bool => is_int($v) || (is_float($v) && is_finite($v) && floor($v) == $v);
             $noisedCores = false;
             if (preg_match('/\bChrome\//', $ua) && $isInt($mn['hc'] ?? null) && $isInt($wn['hc'] ?? null)) {
-                $n = min(16, max(2, (int)$wn['hc'])) & ~1;
+                $n = (int)min(16, max(2, $wn['hc'])) & ~1;
                 $noisedCores = $mn['hc'] == $n || ($n > 2 && $mn['hc'] == $n - 2) || ($n > 4 && $mn['hc'] == $n - 4);
             }
             $vivoCores = preg_match('/\bAndroid [\d.]+; V\d{4}[A-Z]{0,2}\b/', $ua) === 1 && $isInt($mn['hc'] ?? null) && $isInt($wn['hc'] ?? null) && $mn['hc'] <= 2 && $wn['hc'] > $mn['hc'];
@@ -181,7 +181,7 @@ final class Detector
         $add('canvas_noise', !(($cv[0] ?? null) === 0 && self::num($cv[1] ?? null) && $cv[1] > 64), false);
         $arch = strtolower(is_string($hev['ar'] ?? null) ? $hev['ar'] : '');
         $nan = ($s['na'] ?? null) === 255 ? 'x86' : (($s['na'] ?? null) === 127 ? 'arm' : null);
-        $desktop = $arch === 'x86' && $nan === 'arm' && preg_match('/^Linux (armv|aarch64)/', $mn['platform'] ?? '');
+        $desktop = $arch === 'x86' && $nan === 'arm' && is_string($mn['platform'] ?? null) && preg_match('/^Linux (armv|aarch64)/', $mn['platform']);
         $add('arch_mismatch', !($nan !== null && in_array($arch, ['x86', 'arm'], true) && $arch !== $nan && !$desktop));
         $ig = is_array($s['ig'] ?? null) ? array_filter($s['ig'], 'is_string') : [];
         $add('injected_globals', !$ig, false);
@@ -194,7 +194,7 @@ final class Detector
         $glsh = $s['glsh'] ?? null;
         $renderer = is_string($glsh['r'] ?? null) ? $glsh['r'] : $gl;
         $translated = $glsh['t'] ?? null;
-        $metal = preg_match('/Metal|^Apple GPU$/i', $renderer) === 1;
+        $metal = preg_match('/Metal|^Apple GPU$/iD', $renderer) === 1;
         $add('shader_mismatch', !(!$gecko && $renderer !== '' && in_array($translated, ['hlsl', 'metal', 'glsl'], true) && $metal !== ($translated === 'metal')), false);
         $gpuFamily = !empty($s['gpu']) && empty($s['gpu']['n']) ? self::family($s['gpu']['v'] ?? '') : null;
         $glFamily = self::family($renderer);

@@ -92,6 +92,26 @@ for(const ws of [3,4]){const S=hDet();S.ua=WIN_UA;S.ws=ws;add('windows word step
 {const S=hDet();S.ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0';S.uaDataPresent=false;S.engine={...S.engine,hasChrome:false,hasMozInnerScreenX:true};S.ws=3;add('firefox word step',S);}
 {const S=firefoxHuman();S.glsh={r:'ANGLE (Apple, ANGLE Metal Renderer: Apple M1), or similar',t:'glsl'};add('firefox sanitized metal renderer',S);}
 {const S=hDet();S.glsh={r:'ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)',t:'glsl'};add('chrome metal renderer compiling glsl',S);}
+// Review follow-ups: branches the first port left unexercised, plus inputs where PHP type juggling could diverge from JS.
+for(const [name,brave] of [['viewport override skipped on brave fixed screen',true],['viewport override flagged without brave',false]]){
+ const S=chromeHuman();S.mainNav=nav({brave});S.workerNav=nav({brave});S.screen={width:1920,height:1080};S.innerWH=[1920,1080];S.outerWH=[1920,1100];add(name,S);
+}
+for(const [name,screen,innerWH,outerWH] of [['viewport override screen without size',{},[0,0],[945,1060]],['viewport override string screen size',{width:'1920',height:'1080'},[1920,1080],[1920,1200]],['viewport override null screen size',{width:null,height:null},[0,0],[945,1060]]]){
+ const S=chromeHuman();S.screen=screen;S.innerWH=innerWH;S.outerWH=outerWH;add(name,S);
+}
+for(const [name,shown,real] of [['ddg cores 8 worker 12',8,12],['ddg cores 8 worker 16',8,16],['ddg cores 4 worker 12',4,12]]){
+ const S=safariHuman();S.mainNav=nav({ua:S.ua,brands:null,hc:shown,ddg:true});S.workerNav=nav({ua:S.ua,brands:null,hc:real});add(name,S);
+}
+{const S=safariHuman();S.mainNav=nav({ua:S.ua,brands:null,hc:8});S.workerNav=nav({ua:S.ua,brands:null,hc:12});add('cores 8 worker 12 without ddg',S);}
+{const S=hDet();const brands='Chromium/157,Not.A/Brand/99';S.mainNav=nav({brands:`${brands},DuckDuckGo/157`,hc:8});S.workerNav=nav({brands:`${brands},DuckDuckGo/157`,hc:8});S.host.nav={...S.host.nav,brands,hc:4,ddg:true};add('frame mismatch exempt by host ddg only',S);}
+{const S=firefoxHuman();S.ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0';S.oscpu='Windows NT 10.0; Win64; x64';S.screen={width:1920,height:1080,dpr:1};S.fontWidths=ints(17);add('firefox windows whole text',S);}
+for(const [shown,real] of [[2,1e20],[16,1e20],[2,1e19],[16,1e19]]){
+ const S=chromeHuman();S.mainNav=nav({hc:shown});S.workerNav=nav({hc:real});add(`huge worker cores ${real} shown ${shown}`,S);
+}
+for(const t of ['hlsl','metal']){const S=chromeHuman();S.glsh={r:'Apple GPU\n',t};add('apple gpu renderer with trailing newline '+t,S);}
+{const S=chromeHuman();S.mainNav=nav({platform:'MacIntel'});S.workerNav=nav({platform:123});S.maxTouchPoints=5;add('numeric worker platform',S);}
+{const S=chromeHuman();S.mainNav=nav({platform:true});S.workerNav=nav({platform:false});S.hev={ar:'x86'};S.na=127;add('boolean platforms with arch hint',S);}
+{const S=chromeHuman();S.mainNav=nav({platform:123});S.hev={ar:'x86'};S.na=127;add('numeric main platform with arch hint',S);}
 for(const key of ['uaData','plugins','engine','screen','mainNav','tamper','outerWH','fontWidths','host','workerNav','hev','stealth','lies','ig','sd','no','cv','gpu','voices'])for(const value of [null,17,'bad',[],{}])add('malformed '+key+' '+JSON.stringify(value),{...chromeHuman(),[key]:value});
 const now=1_000_000;
 const meta={id:'0123456789abcdef0123456789abcdef',iat:now-1000,expires:now+60000,vars:['aaaa','bbbb','cccc','dddd'],binding:{pv:[-1234567,89012345,-123,777],sl:[123456,234567,345678,456789],hs:[89123456,987654321],j:[0,2]},blockAutomatedBrowsers:false,detectAutomatedInteractions:false,blockAutomatedInteractions:false,behavior:false,behaviorEnforced:false};
